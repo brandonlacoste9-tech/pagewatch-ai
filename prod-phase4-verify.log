@@ -1,0 +1,189 @@
+8:25:53 PM [express] serving on port 5000
+8:25:53 PM [scheduler] [scheduler] Starting automatic scan scheduler (interval: 60s)
+8:25:57 PM [express] GET /api/alerts 401 in 4ms :: {"error":"Authentication required"}
+8:26:00 PM [express] GET /api/auth/me 401 in 1ms :: {"error":"Not authenticated"}
+8:26:06 PM [express] POST /api/auth/login 200 in 97ms :: {"user":{"id":1,"email":"demo@pagewatch.ai","name":"Demo User","plan":"pro","monitorLimit":25,"onboardingCompleted":1,"stripeCustomerId":"cus_demo_mock_123","createdAt":"2026-03-01T20:23:04.943Z"}}
+8:26:06 PM [express] GET /api/alerts/unread-count 200 in 2ms :: {"count":5}
+8:26:06 PM [express] GET /api/dashboard/metrics 200 in 6ms :: {"totalMonitors":6,"activeMonitors":5,"changesLast7Days":4,"criticalChanges":1,"unreadAlerts":5,"plan":"pro","planName":"Pro","capabilities":{"notifications":true,"webhooks":true,"apiAccess":true},"subscription":{"status":"active","currentPeriodEnd":"2026-04-25T20:23:04.945Z","cancelAtPeriodEnd":false}}
+8:26:06 PM [express] GET /api/alerts 200 in 3ms :: [{"id":1,"userId":1,"monitorId":5,"changeEventId":5,"type":"change","severity":"medium","title":"Figma Pricing: cta change detected","message":"Figma added friction-reducing language to their primary CTA.","read":0,"scanSource":"automatic","createdAt":"2026-03-30T20:23:04.949Z"},{"id":2,"userId":1,"monitorId":1,"changeEventId":1,"type":"change","severity":"critical","title":"Stripe Pricing Page: pricing change detected","message":"Stripe raised their Standard plan price by 34% and shifted the discount structure to require annual commitment.","read":0,"scanSource":"automatic","createdAt":"2026-03-29T20:23:04.949Z"},{"id":3,"userId":1,"monitorId":4,"changeEventId":4,"type":"change","severity":"medium","title":"Notion Features Page: addition change detected","message":"Notion added API access as a core feature across paid tiers.","read":0,"scanSource":"automatic","createdAt":"2026-03-28T20:23:04.949Z"},{"id":4,"userId":1,"monitorId":2,"changeEventId":2,"type":"change","severity":"high","title":"Linear Landing Page: copy change detected","message":"Linear replaced a generic tagline with a social-proof headline.","read":0,"scanSource":"automatic","createdAt":"2026-03-26T20:23:04.949Z"},{"id":5,"userId":1,"monitorId":3,"changeEventId":3,"type":"change","severity":"high","title":"Vercel Terms of Service: legal change detected","message":"Vercel updated their data residency language to include multi-region storage.","read":0,"scanSource":"automatic","createdAt":"2026-03-24T20:23:04.949Z"},{"id":6,"userId":1,"monitorId":1,"changeEventId":6,"type":"change","severity":"low","title":"Stripe Pricing Page: layout change detected","message":"Stripe restructured their pricing page to de-emphasize the entry-level plan.","read":1,"scanSource":"automatic","createdAt":"2026-03-17T20:23:04.949Z"}]
+8:26:06 PM [express] GET /api/monitors 200 in 2ms :: [{"id":6,"userId":1,"name":"Intercom Homepage","url":"https://www.intercom.com","type":"landing","frequency":"daily","status":"paused","lastCheckedAt":"2026-03-28T20:23:04.949Z","nextScanAt":null,"tags":"[\"competitor\",\"support\"]","notes":"Paused during Q4 review","createdAt":"2026-03-21T20:23:04.949Z"},{"id":5,"userId":1,"name":"Figma Pricing","url":"https://www.figma.com/pricing","type":"pricing","frequency":"hourly","status":"active","lastCheckedAt":"2026-03-31T20:23:14.367Z","nextScanAt":"2026-03-31T21:23:15.039Z","tags":"[\"competitor\",\"design\"]","notes":"","createdAt":"2026-03-16T20:23:04.948Z"},{"id":4,"userId":1,"name":"Notion Features Page","url":"https://www.notion.so/product","type":"product","frequency":"daily","status":"active","lastCheckedAt":"2026-03-31T14:23:04.948Z","nextScanAt":"2026-04-01T14:23:04.948Z","tags":"[\"competitor\",\"productivity\"]","notes":"","createdAt":"2026-03-13T20:23:04.948Z"},{"id":3,"userId":1,"name":"Vercel Terms of Service","url":"https://vercel.com/legal/terms","type":"legal","frequency":"daily","status":"active","lastCheckedAt":"2026-03-31T20:23:12.190Z","nextScanAt":"2026-04-01T20:23:12.364Z","tags":"[\"legal\",\"platform\"]","notes":"Alert on any liability or data clause changes","createdAt":"2026-03-11T20:23:04.947Z"},{"id":2,"userId":1,"name":"Linear Landing Page","url":"https://linear.app","type":"landing","frequency":"daily","status":"active","lastCheckedAt":"2026-03-31T17:23:04.947Z","nextScanAt":"2026-04-01T17:23:04.947Z","tags":"[\"competitor\",\"SaaS\"]","notes":"Track messaging and positioning changes","createdAt":"2026-03-06T20:23:04.947Z"},{"id":1,"userId":1,"name":"Stripe Pricing Page","url":"https://stripe.com/pricing","type":"pricing","frequency":"hourly","status":"active","lastCheckedAt":"2026-03-31T20:23:09.852Z","nextScanAt":"2026-03-31T21:23:10.186Z","tags":"[\"competitor\",\"payments\"]","notes":"Watch for plan restructuring or price changes","createdAt":"2026-03-01T20:23:04.947Z"}]
+8:26:06 PM [express] GET /api/change-events 200 in 2ms :: [{"id":5,"monitorId":5,"detectedAt":"2026-03-30T20:23:04.949Z","severity":"medium","changeType":"cta","beforeText":"Get started","afterText":"Start free trial — no card required","aiSummary":"Figma added friction-reducing language to their primary CTA.","businessImpact":"Standard conversion optimization move.","screenshotBefore":"","screenshotAfter":""},{"id":1,"monitorId":1,"detectedAt":"2026-03-29T20:23:04.949Z","severity":"critical","changeType":"pricing","beforeText":"Standard plan: $29/month","afterText":"Standard plan: $39/month (+$10). Annual billing now required for lowest rate.","aiSummary":"Stripe raised their Standard plan price by 34% and shifted the discount structure to require annual commitment.","businessImpact":"Customers on monthly billing will see an immediate cost increase.","screenshotBefore":"","screenshotAfter":""},{"id":4,"monitorId":4,"detectedAt":"2026-03-28T20:23:04.949Z","severity":"medium","changeType":"addition","beforeText":"(section not present)","afterText":"New: API access now available on all paid plans.","aiSummary":"Notion added API access as a core feature across paid tiers.","businessImpact":"API availability at the Pro tier dramatically expands their addressable market.","screenshotBefore":"","screenshotAfter":""},{"id":2,"monitorId":2,"detectedAt":"2026-03-26T20:23:04.949Z","severity":"high","changeType":"copy","beforeText":"The best tool for your team.","afterText":"Built for teams who ship fast. Trusted by 50,000+ companies.","aiSummary":"Linear replaced a generic tagline with a social-proof headline.","businessImpact":"Social proof messaging shift suggests they're entering a growth phase.","screenshotBefore":"","screenshotAfter":""},{"id":3,"monitorId":3,"detectedAt":"2026-03-24T20:23:04.949Z","severity":"high","changeType":"legal","beforeText":"Data is stored in the United States.","afterText":"Data may be stored in the United States, European Union, or other jurisdictions.","aiSummary":"Vercel updated their data residency language to include multi-region storage.","businessImpact":"May affect vendor risk assessments for data residency requirements.","screenshotBefore":"","screenshotAfter":""},{"id":6,"monitorId":1,"detectedAt":"2026-03-17T20:23:04.949Z","severity":"low","changeType":"layout","beforeText":"3-column plan layout","afterText":"2-column layout. Basic plan moved to a secondary page.","aiSummary":"Stripe restructured their pricing page to de-emphasize the entry-level plan.","businessImpact":"Mid-market positioning signal.","screenshotBefore":"","screenshotAfter":""}]
+8:26:07 PM [express] GET /api/billing/state 200 in 2ms :: {"mode":"mock","plan":"pro","planName":"Pro","price":49,"label":"$49/mo","subscription":{"id":1,"stripeSubscriptionId":"sub_mock_demo_456","status":"active","currentPeriodStart":"2026-03-26T20:23:04.945Z","currentPeriodEnd":"2026-04-25T20:23:04.945Z","cancelAtPeriodEnd":false},"stripeCustomerId":"cus_demo_mock_123"}
+8:26:07 PM [express] GET /api/billing/usage 200 in 8ms :: {"plan":"pro","planName":"Pro","monitorsUsed":6,"monitorsLimit":25,"scansThisMonth":180,"nextBillingDate":"2026-04-25T20:23:04.945Z","allowedFrequencies":["hourly","daily"],"capabilities":{"notifications":true,"webhooks":true,"apiAccess":true}}
+8:26:07 PM [express] GET /api/billing/plans 200 in 3ms :: {"plans":[{"key":"starter","name":"Starter","price":0,"monitorLimit":3,"scanFrequency":"daily","label":"Free","stripePriceId":null,"features":["3 monitors","Daily scans","7-day history","In-app alerts only"],"capabilities":{"notifications":false,"webhooks":false,"apiAccess":false}},{"key":"pro","name":"Pro","price":49,"monitorLimit":25,"scanFrequency":"hourly","label":"$49/mo","stripePriceId":"price_pro_monthly","features":["25 monitors","Hourly scans","90-day history","Email & Slack notifications","API access"],"capabilities":{"notifications":true,"webhooks":true,"apiAccess":true}},{"key":"agency","name":"Agency","price":149,"monitorLimit":100,"scanFrequency":"hourly","label":"$149/mo","stripePriceId":"price_agency_monthly","features":["100 monitors","Hourly scans","Unlimited history","All notification channels","Team collaboration","Priority support"],"capabilities":{"notifications":true,"webhooks":true,"apiAccess":true}},{"key":"enterprise","name":"Enterprise","price":null,"monitorLimit":-1,"scanFrequency":"real-time","label":"Custom","stripePriceId":null,"features":["Unlimited monitors","Real-time scans","Dedicated infra","SSO / SAML","SLA guarantee","Custom integrations"],"capabilities":{"notifications":true,"webhooks":true,"apiAccess":true}}]}
+8:26:18 PM [express] GET /api/notifications/destinations 200 in 2ms :: [{"id":2,"userId":1,"type":"slack","name":"Team Alerts Channel","config":"{\"webhookUrl\":\"https://hooks.slack.com/services/T00/B00/xxxxx\"}","enabled":1,"verified":1,"lastTestedAt":null,"createdAt":"2026-03-11T20:23:04.946Z"},{"id":1,"userId":1,"type":"email","name":"Primary Email","config":"{\"email\":\"demo@pagewatch.ai\"}","enabled":1,"verified":1,"lastTestedAt":null,"createdAt":"2026-03-03T20:23:04.946Z"}]
+8:26:18 PM [express] GET /api/notifications/preferences 200 in 2ms :: {"id":1,"userId":1,"severityFilter":"all","includeErrors":1,"deliveryMode":"immediate","digestFrequency":"daily","quietHoursEnabled":0,"quietHoursStart":"22:00","quietHoursEnd":"08:00","updatedAt":"2026-03-31T20:23:04.946Z"}
+8:26:18 PM [express] GET /api/notifications/delivery-log 200 in 9ms :: [{"id":1,"alertId":1,"destinationId":1,"userId":1,"status":"sent","statusMessage":"Mock delivery to email: Primary Email","attemptedAt":"2026-03-30T20:23:04.949Z","createdAt":"2026-03-30T20:23:04.949Z","alertTitle":"Figma Pricing: cta change detected","alertSeverity":"medium","destinationName":"Primary Email","destinationType":"email"},{"id":2,"alertId":1,"destinationId":2,"userId":1,"status":"sent","statusMessage":"Mock delivery to slack: Team Alerts Channel","attemptedAt":"2026-03-30T20:23:04.949Z","createdAt":"2026-03-30T20:23:04.949Z","alertTitle":"Figma Pricing: cta change detected","alertSeverity":"medium","destinationName":"Team Alerts Channel","destinationType":"slack"},{"id":3,"alertId":2,"destinationId":1,"userId":1,"status":"sent","statusMessage":"Mock delivery to email: Primary Email","attemptedAt":"2026-03-29T20:23:04.949Z","createdAt":"2026-03-29T20:23:04.949Z","alertTitle":"Stripe Pricing Page: pricing change detected","alertSeverity":"critical","destinationName":"Primary Email","destinationType":"email"},{"id":4,"alertId":2,"destinationId":2,"userId":1,"status":"sent","statusMessage":"Mock delivery to slack: Team Alerts Channel","attemptedAt":"2026-03-29T20:23:04.949Z","createdAt":"2026-03-29T20:23:04.949Z","alertTitle":"Stripe Pricing Page: pricing change detected","alertSeverity":"critical","destinationName":"Team Alerts Channel","destinationType":"slack"},{"id":5,"alertId":3,"destinationId":1,"userId":1,"status":"sent","statusMessage":"Mock delivery to email: Primary Email","attemptedAt":"2026-03-28T20:23:04.949Z","createdAt":"2026-03-28T20:23:04.949Z","alertTitle":"Notion Features Page: addition change detected","alertSeverity":"medium","destinationName":"Primary Email","destinationType":"email"},{"id":6,"alertId":3,"destinationId":2,"userId":1,"status":"sent","statusMessage":"Mock delivery to slack: Team Alerts Channel","attemptedAt":"2026-03-28T20:23:04.949Z","createdAt":"2026-03-28T20:23:04.949Z","alertTitle":"Notion Features Page: addition change detected","alertSeverity":"medium","destinationName":"Team Alerts Channel","destinationType":"slack"},{"id":7,"alertId":4,"destinationId":1,"userId":1,"status":"sent","statusMessage":"Mock delivery to email: Primary Email","attemptedAt":"2026-03-26T20:23:04.949Z","createdAt":"2026-03-26T20:23:04.949Z","alertTitle":"Linear Landing Page: copy change detected","alertSeverity":"high","destinationName":"Primary Email","destinationType":"email"},{"id":8,"alertId":4,"destinationId":2,"userId":1,"status":"sent","statusMessage":"Mock delivery to slack: Team Alerts Channel","attemptedAt":"2026-03-26T20:23:04.949Z","createdAt":"2026-03-26T20:23:04.949Z","alertTitle":"Linear Landing Page: copy change detected","alertSeverity":"high","destinationName":"Team Alerts Channel","destinationType":"slack"}]
+8:26:27 PM [notifications] [notifications] MOCK: Would send email to demo@pagewatch.ai — "PageWatch AI — Test Notification"
+8:26:27 PM [express] POST /api/notifications/destinations/1/test 200 in 51ms :: {"success":true,"message":"Mock email sent to demo@pagewatch.ai"}
+8:26:27 PM [express] GET /api/notifications/destinations 200 in 2ms :: [{"id":2,"userId":1,"type":"slack","name":"Team Alerts Channel","config":"{\"webhookUrl\":\"https://hooks.slack.com/services/T00/B00/xxxxx\"}","enabled":1,"verified":1,"lastTestedAt":null,"createdAt":"2026-03-11T20:23:04.946Z"},{"id":1,"userId":1,"type":"email","name":"Primary Email","config":"{\"email\":\"demo@pagewatch.ai\"}","enabled":1,"verified":1,"lastTestedAt":"2026-03-31T20:26:27.553Z","createdAt":"2026-03-03T20:23:04.946Z"}]
+8:26:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:26:37 PM [express] GET /api/auth/me 401 in 0ms :: {"error":"Not authenticated"}
+8:26:38 PM [express] POST /api/auth/register 200 in 94ms :: {"user":{"id":2,"email":"brandon+pwstarter1774988797247@example.com","name":"Starter User","plan":"starter","monitorLimit":3,"onboardingCompleted":0,"stripeCustomerId":null,"createdAt":"2026-03-31T20:26:38.407Z"}}
+8:27:06 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":5}
+8:27:14 PM [express] GET /api/auth/me 401 in 1ms :: {"error":"Not authenticated"}
+8:27:15 PM [express] POST /api/auth/register 200 in 90ms :: {"user":{"id":3,"email":"brandon+pwstarter1774988834135@example.com","name":"Starter User","plan":"starter","monitorLimit":3,"onboardingCompleted":0,"stripeCustomerId":null,"createdAt":"2026-03-31T20:27:15.284Z"}}
+8:27:15 PM [express] POST /api/auth/complete-onboarding 200 in 1ms :: {"ok":true}
+8:27:15 PM [express] GET /api/auth/me 200 in 0ms :: {"user":{"id":3,"email":"brandon+pwstarter1774988834135@example.com","name":"Starter User","plan":"starter","monitorLimit":3,"onboardingCompleted":1,"stripeCustomerId":null,"createdAt":"2026-03-31T20:27:15.284Z"}}
+8:27:15 PM [express] GET /api/alerts/unread-count 200 in 1ms :: {"count":0}
+8:27:15 PM [express] GET /api/dashboard/metrics 200 in 4ms :: {"totalMonitors":0,"activeMonitors":0,"changesLast7Days":0,"criticalChanges":0,"unreadAlerts":0,"plan":"starter","planName":"Starter","capabilities":{"notifications":false,"webhooks":false,"apiAccess":false},"subscription":null}
+8:27:15 PM [express] GET /api/monitors 200 in 12ms :: []
+8:27:15 PM [express] GET /api/change-events 200 in 17ms :: []
+8:27:15 PM [express] GET /api/alerts 200 in 4ms :: []
+8:27:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:27:45 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:27:45 PM [express] GET /api/alerts 304 in 0ms :: []
+8:28:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:28:15 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:28:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:28:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:28:45 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:28:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:29:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:29:15 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:29:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:29:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:29:45 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:29:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:30:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:30:15 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:30:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:30:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:30:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:30:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:31:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:31:16 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":0}
+8:31:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:31:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:31:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:31:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:32:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:32:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:32:16 PM [express] GET /api/alerts 304 in 0ms :: []
+8:32:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:32:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:32:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:33:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:33:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:33:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:33:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:33:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:33:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:34:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:34:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:34:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:34:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:34:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:34:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:35:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:35:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:35:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:35:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:35:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:35:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:36:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:36:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:36:16 PM [express] GET /api/alerts 304 in 0ms :: []
+8:36:36 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":5}
+8:36:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:36:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:37:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:37:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:37:16 PM [express] GET /api/alerts 304 in 2ms :: []
+8:37:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:37:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:37:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:38:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:38:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:38:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:38:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:38:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:38:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:39:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:39:16 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":0}
+8:39:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:39:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:39:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:39:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:40:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:40:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:40:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:40:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:40:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:40:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:41:06 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":5}
+8:41:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:41:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:41:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:41:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:41:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:42:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:42:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:42:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:42:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:42:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:42:46 PM [express] GET /api/alerts 304 in 3ms :: []
+8:43:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:43:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:43:16 PM [express] GET /api/alerts 304 in 0ms :: []
+8:43:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:43:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:43:46 PM [express] GET /api/alerts 304 in 4ms :: []
+8:44:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:44:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:44:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:44:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:44:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:44:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:45:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:45:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:45:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:45:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:45:46 PM [express] GET /api/alerts/unread-count 304 in 3ms :: {"count":0}
+8:45:46 PM [express] GET /api/alerts 304 in 2ms :: []
+8:46:06 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:46:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:46:16 PM [express] GET /api/alerts 304 in 0ms :: []
+8:46:36 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":5}
+8:46:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:46:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:47:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:47:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:47:16 PM [express] GET /api/alerts 304 in 2ms :: []
+8:47:36 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":5}
+8:47:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:47:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:48:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:48:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:48:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:48:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:48:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:48:46 PM [express] GET /api/alerts 304 in 0ms :: []
+8:49:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:49:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:49:16 PM [express] GET /api/alerts 304 in 0ms :: []
+8:49:36 PM [express] GET /api/alerts/unread-count 304 in 8ms :: {"count":5}
+8:49:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:49:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:50:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:50:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:50:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:50:36 PM [express] GET /api/alerts/unread-count 304 in 2ms :: {"count":5}
+8:50:46 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:50:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:51:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:51:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:51:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:51:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:51:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:51:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:52:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:52:16 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":0}
+8:52:16 PM [express] GET /api/alerts 304 in 0ms :: []
+8:52:36 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":5}
+8:52:46 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:52:46 PM [express] GET /api/alerts 304 in 1ms :: []
+8:53:06 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
+8:53:16 PM [express] GET /api/alerts/unread-count 304 in 0ms :: {"count":0}
+8:53:16 PM [express] GET /api/alerts 304 in 1ms :: []
+8:53:36 PM [express] GET /api/alerts/unread-count 304 in 1ms :: {"count":5}
