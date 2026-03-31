@@ -161,7 +161,7 @@ export default function Landing() {
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link href="/app">
+            <Link href="/register">
               <Button size="sm" data-testid="button-open-app">
                 Open app
               </Button>
@@ -189,7 +189,7 @@ export default function Landing() {
             delivers AI summaries that explain the business impact, not just a text diff.
           </p>
           <div className="flex items-center gap-3 flex-wrap">
-            <Link href="/app">
+            <Link href="/register">
               <Button size="lg" className="gap-2" data-testid="button-hero-cta">
                 View live demo
                 <ArrowRight className="w-4 h-4" />
@@ -392,7 +392,7 @@ export default function Landing() {
                     </li>
                   ))}
                 </ul>
-                <Link href="/app">
+                <Link href="/register">
                   <Button
                     variant={plan.highlight ? "default" : "outline"}
                     className="w-full"
@@ -427,7 +427,7 @@ export default function Landing() {
           <p className="text-muted-foreground mb-8">
             Add a URL, set a frequency, and let PageWatch do the watching. You'll get an AI-powered summary every time something worth knowing changes.
           </p>
-          <Link href="/app">
+          <Link href="/register">
             <Button size="lg" className="gap-2" data-testid="button-footer-cta">
               View the demo
               <ArrowRight className="w-4 h-4" />

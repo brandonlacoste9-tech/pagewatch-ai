@@ -1,0 +1,13 @@
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+3:27:38 PM [express] serving on port 5000
+
+A PostCSS plugin did not pass the `from` option to `postcss.parse`. This may cause imported assets to be incorrectly transformed. If you've recently added a PostCSS plugin that raised this warning, please contact the package author to fix the issue.
+3:28:46 PM [express] GET /api/change-events 200 in 12ms
+3:28:46 PM [express] GET /api/dashboard/metrics 200 in 22ms
+3:28:46 PM [express] GET /api/monitors 200 in 21ms
+3:28:55 PM [express] GET /api/monitors 200 in 9ms
+3:30:37 PM [express] POST /api/monitors 200 in 5ms
+3:30:37 PM [express] GET /api/monitors 200 in 7ms

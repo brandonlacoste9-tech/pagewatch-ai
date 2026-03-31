@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Activity, Clock } from "lucide-react";
+import { Activity, Clock, Bot, MousePointerClick } from "lucide-react";
 import type { ActivityLog, Monitor } from "@shared/schema";
 import { formatDistanceToNow, format } from "date-fns";
 
@@ -98,6 +98,17 @@ export default function ActivityPage() {
 
                   {!hasChange && log.details && log.details !== "Monitor created" && log.details !== "Monitor settings updated" && (
                     <span className="text-xs text-muted-foreground">{log.details}</span>
+                  )}
+
+                  {/* Scan source indicator */}
+                  {(log.action === "scan" || log.action === "auto_scan" || log.action === "baseline") && (
+                    <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground flex-shrink-0">
+                      {log.scanSource === "automatic" ? (
+                        <><Bot className="w-3 h-3" /> auto</>
+                      ) : (
+                        <><MousePointerClick className="w-3 h-3" /> manual</>
+                      )}
+                    </span>
                   )}
 
                   <div className="flex items-center gap-1 text-[11px] text-muted-foreground ml-auto flex-shrink-0">

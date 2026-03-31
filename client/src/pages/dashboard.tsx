@@ -11,9 +11,20 @@ import {
   TrendingUp,
   ArrowRight,
   Clock,
+  Plus,
+  Bell,
+  XCircle,
+  Bot,
+  MousePointerClick,
+  Rocket,
+  Zap,
+  Mail,
+  MessageSquare,
 } from "lucide-react";
-import type { Monitor, ChangeEvent } from "@shared/schema";
+import type { Monitor, ChangeEvent, Alert } from "@shared/schema";
 import { formatDistanceToNow } from "date-fns";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 function severityColor(severity: string) {
   switch (severity) {
@@ -38,14 +49,28 @@ function changeTypeLabel(type: string) {
   return map[type] ?? type;
 }
 
+function statusDot(status: string) {
+  if (status === "active") return "bg-primary";
+  if (status === "paused") return "bg-muted-foreground";
+  if (status === "scanning") return "bg-primary animate-pulse";
+  if (status === "error") return "bg-destructive";
+  return "bg-muted-foreground";
+}
+
 interface MetricsData {
   totalMonitors: number;
   activeMonitors: number;
   changesLast7Days: number;
   criticalChanges: number;
+  unreadAlerts: number;
+  plan: string;
+  planName: string;
+  capabilities: { notifications: boolean; webhooks: boolean; apiAccess: boolean };
+  subscription: { status: string; currentPeriodEnd: string; cancelAtPeriodEnd: boolean } | null;
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const { data: metrics, isLoading: metricsLoading } = useQuery<MetricsData>({
     queryKey: ["/api/dashboard/metrics"],
   });
@@ -58,20 +83,119 @@ export default function Dashboard() {
     queryKey: ["/api/change-events"],
   });
 
+  const { data: alertsData } = useQuery<Alert[]>({
+    queryKey: ["/api/alerts"],
+    refetchInterval: 30000,
+  });
+
   const recentEvents = events?.slice(0, 6) ?? [];
-  const activeMonitors = monitors?.filter((m) => m.status === "active") ?? [];
+  const activeMonitors = monitors?.filter((m) => m.status === "active" || m.status === "scanning") ?? [];
+  const unreadAlerts = (alertsData ?? []).filter(a => a.read === 0).slice(0, 5);
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto">
       {/* Page header */}
       <div className="mb-8">
         <h1 className="text-lg font-semibold tracking-tight mb-1" data-testid="heading-dashboard">
-          Dashboard
+          {user?.name ? `Good work, ${user.name.split(" ")[0]}` : "Dashboard"}
         </h1>
         <p className="text-sm text-muted-foreground">
           Your monitoring overview at a glance
         </p>
       </div>
+
+      {/* Upgrade nudge for Starter users */}
+      {!metricsLoading && metrics?.plan === "starter" && (metrics?.totalMonitors ?? 0) > 0 && (
+        <div className="mb-6 rounded-lg border border-primary/20 bg-gradient-to-r from-primary/[0.04] to-transparent p-4" data-testid="banner-upgrade-nudge">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0">
+              <Rocket className="w-4 h-4 text-primary" />
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-semibold">Unlock the full power of PageWatch</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Upgrade to Pro for hourly scans, 25 monitors, and real-time email & Slack notifications.</p>
+              <div className="flex items-center gap-4 mt-3">
+                <Link href="/app/settings">
+                  <Button size="sm" className="h-7 text-xs gap-1.5" data-testid="button-upgrade-cta">
+                    <Zap className="w-3 h-3" /> Upgrade to Pro — $49/mo
+                  </Button>
+                </Link>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> Hourly scans</span>
+                  <span className="flex items-center gap-1"><Mail className="w-3 h-3" /> Email alerts</span>
+                  <span className="flex items-center gap-1"><MessageSquare className="w-3 h-3" /> Slack</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* First-time CTA banner */}
+      {!metricsLoading && metrics?.totalMonitors === 0 && (
+        <div className="mb-8 flex items-center justify-between gap-4 rounded-lg border border-primary/25 bg-primary/5 px-5 py-4" data-testid="banner-empty-dashboard">
+          <div>
+            <p className="text-sm font-medium">No monitors yet</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Add a competitor URL to start tracking changes automatically.</p>
+          </div>
+          <Link href="/app/monitors">
+            <Button size="sm" className="flex-shrink-0 gap-1.5" data-testid="button-add-monitor-banner">
+              <Plus className="w-3.5 h-3.5" />
+              Add monitor
+            </Button>
+          </Link>
+        </div>
+      )}
+
+      {/* Unread alerts banner */}
+      {unreadAlerts.length > 0 && (
+        <div className="mb-6 rounded-lg border border-primary/20 bg-primary/[0.03] p-4" data-testid="banner-unread-alerts">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-primary" />
+              <h2 className="text-sm font-semibold">Unread Alerts</h2>
+              <Badge variant="destructive" className="text-[10px] px-1.5 py-0 h-4 rounded-full">
+                {metrics?.unreadAlerts ?? unreadAlerts.length}
+              </Badge>
+            </div>
+            <Link href="/app/alerts">
+              <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1" data-testid="link-view-all-alerts">
+                View all
+                <ArrowRight className="w-3 h-3" />
+              </Button>
+            </Link>
+          </div>
+          <div className="space-y-1.5">
+            {unreadAlerts.map((alert) => {
+              const mon = monitors?.find(m => m.id === alert.monitorId);
+              return (
+                <Link key={alert.id} href={`/app/monitors/${alert.monitorId}`}>
+                  <div
+                    className="flex items-start gap-2.5 px-3 py-2 rounded-md hover:bg-background/50 transition-colors cursor-pointer"
+                    data-testid={`card-alert-unread-${alert.id}`}
+                  >
+                    <div className={cn("mt-0.5 flex-shrink-0", alert.severity === "critical" ? "text-destructive" : alert.severity === "high" ? "text-orange-500" : "text-yellow-600 dark:text-yellow-400")}>
+                      {alert.type === "error" ? <XCircle className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-medium truncate">{alert.title}</span>
+                        {alert.scanSource === "automatic" && <Bot className="w-3 h-3 text-muted-foreground flex-shrink-0" />}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        {mon?.name} · {formatDistanceToNow(new Date(alert.createdAt), { addSuffix: true })}
+                      </div>
+                    </div>
+                    <Badge className={`text-[10px] px-1.5 py-0 h-4 border flex-shrink-0 ${severityColor(alert.severity)}`}>
+                      {alert.severity}
+                    </Badge>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* KPI metrics row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -146,24 +270,29 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Active monitors */}
-        <Card data-testid="metric-active-monitors">
+        {/* Unread alerts */}
+        <Card data-testid="metric-unread-alerts">
           <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              Active
+              Unread
             </CardTitle>
-            <Activity className="w-3.5 h-3.5 text-primary" />
+            <Bell className="w-3.5 h-3.5 text-primary" />
           </CardHeader>
           <CardContent>
             {metricsLoading ? (
               <Skeleton className="h-7 w-10" />
             ) : (
-              <div className="text-2xl font-semibold tabular-nums" data-testid="value-active-monitors">
-                {metrics?.activeMonitors ?? 0}
+              <div
+                className={`text-2xl font-semibold tabular-nums ${
+                  (metrics?.unreadAlerts ?? 0) > 0 ? "text-primary" : ""
+                }`}
+                data-testid="value-unread-alerts"
+              >
+                {metrics?.unreadAlerts ?? 0}
               </div>
             )}
             <p className="text-xs text-muted-foreground mt-1">
-              {metricsLoading ? <Skeleton className="h-3 w-16" /> : "running now"}
+              {metricsLoading ? <Skeleton className="h-3 w-16" /> : "alerts pending"}
             </p>
           </CardContent>
         </Card>
@@ -298,10 +427,15 @@ export default function Dashboard() {
                       data-testid={`card-monitor-active-${monitor.id}`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <div className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0" />
+                        <div className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", statusDot(monitor.status))} />
                         <div className="flex-1 min-w-0">
                           <div className="text-xs font-medium truncate">{monitor.name}</div>
-                          <div className="text-[10px] text-muted-foreground capitalize">{monitor.type} · {monitor.frequency}</div>
+                          <div className="text-[10px] text-muted-foreground capitalize">
+                            {monitor.type} · {monitor.frequency}
+                            {monitor.status === "scanning" && (
+                              <span className="text-primary ml-1">scanning...</span>
+                            )}
+                          </div>
                         </div>
                         {latestEvent && (
                           <Badge className={`text-[10px] px-1.5 py-0 h-4 border flex-shrink-0 ${severityColor(latestEvent.severity)}`}>

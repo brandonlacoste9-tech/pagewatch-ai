@@ -1,0 +1,17 @@
+4:22:10 PM [express] serving on port 5000
+4:22:55 PM [express] GET /api/auth/me 401 in 2ms :: {"error":"Not authenticated"}
+4:22:56 PM [express] POST /api/auth/register 200 in 100ms :: {"user":{"id":2,"email":"brandon+pw1774974175147@example.com","name":"Brandon Test","plan":"starter","monitorLimit":3,"onboardingCompleted":0,"createdAt":"2026-03-31T16:22:56.400Z"}}
+4:22:58 PM [express] POST /api/monitors 201 in 3ms :: {"id":7,"userId":2,"name":"Anthropic Pricing","url":"https://www.anthropic.com/pricing","type":"pricing","frequency":"daily","status":"active","lastCheckedAt":null,"tags":"[]","notes":"","createdAt":"2026-03-31T16:22:58.481Z"}
+4:22:59 PM [express] POST /api/auth/complete-onboarding 200 in 3ms :: {"ok":true}
+4:22:59 PM [express] GET /api/auth/me 200 in 1ms :: {"user":{"id":2,"email":"brandon+pw1774974175147@example.com","name":"Brandon Test","plan":"starter","monitorLimit":3,"onboardingCompleted":1,"createdAt":"2026-03-31T16:22:56.400Z"}}
+4:22:59 PM [express] GET /api/change-events 200 in 3ms :: []
+4:22:59 PM [express] GET /api/dashboard/metrics 200 in 2ms :: {"totalMonitors":1,"activeMonitors":1,"changesLast7Days":0,"criticalChanges":0}
+4:22:59 PM [express] GET /api/monitors 200 in 2ms :: [{"id":7,"userId":2,"name":"Anthropic Pricing","url":"https://www.anthropic.com/pricing","type":"pricing","frequency":"daily","status":"active","lastCheckedAt":null,"tags":"[]","notes":"","createdAt":"2026-03-31T16:22:58.481Z"}]
+4:23:02 PM [express] GET /api/auth/me 401 in 1ms :: {"error":"Not authenticated"}
+4:23:03 PM [express] POST /api/auth/register 200 in 88ms :: {"user":{"id":3,"email":"brandon+pw1774974182057@example.com","name":"Brandon Fresh","plan":"starter","monitorLimit":3,"onboardingCompleted":0,"createdAt":"2026-03-31T16:23:03.236Z"}}
+4:23:03 PM [express] POST /api/monitors 201 in 3ms :: {"id":8,"userId":3,"name":"Fresh Pricing","url":"https://www.example.com/pricing","type":"pricing","frequency":"daily","status":"active","lastCheckedAt":null,"tags":"[]","notes":"","createdAt":"2026-03-31T16:23:03.414Z"}
+4:23:03 PM [express] POST /api/auth/complete-onboarding 200 in 1ms :: {"ok":true}
+4:23:03 PM [express] GET /api/auth/me 200 in 1ms :: {"user":{"id":3,"email":"brandon+pw1774974182057@example.com","name":"Brandon Fresh","plan":"starter","monitorLimit":3,"onboardingCompleted":1,"createdAt":"2026-03-31T16:23:03.236Z"}}
+4:23:03 PM [express] GET /api/change-events 200 in 2ms :: []
+4:23:03 PM [express] GET /api/dashboard/metrics 200 in 3ms :: {"totalMonitors":1,"activeMonitors":1,"changesLast7Days":0,"criticalChanges":0}
+4:23:03 PM [express] GET /api/monitors 200 in 9ms :: [{"id":8,"userId":3,"name":"Fresh Pricing","url":"https://www.example.com/pricing","type":"pricing","frequency":"daily","status":"active","lastCheckedAt":null,"tags":"[]","notes":"","createdAt":"2026-03-31T16:23:03.414Z"}]

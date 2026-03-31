@@ -18,9 +18,10 @@ export async function apiRequest(
     method,
     headers: data ? { "Content-Type": "application/json" } : {},
     body: data ? JSON.stringify(data) : undefined,
+    credentials: "include",
   });
 
-  await throwIfResNotOk(res);
+  // Don't throw on 4xx — let callers handle
   return res;
 }
 
@@ -32,7 +33,7 @@ export const getQueryFn: <T>(options: {
   async ({ queryKey }) => {
     // Use only the first element (the URL path) for the fetch
     const url = queryKey[0] as string;
-    const res = await fetch(`${API_BASE}${url}`);
+    const res = await fetch(`${API_BASE}${url}`, { credentials: "include" });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
       return null;
@@ -48,7 +49,7 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      staleTime: 30 * 1000, // 30 seconds
       retry: false,
     },
     mutations: {

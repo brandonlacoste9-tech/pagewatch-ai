@@ -24,10 +24,18 @@ import {
   Activity,
   PauseCircle,
   PlayCircle,
+  Bot,
+  MousePointerClick,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Radio,
+  Database,
 } from "lucide-react";
 import type { Monitor, ChangeEvent, ActivityLog } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow, format } from "date-fns";
+import { cn } from "@/lib/utils";
 
 function severityColor(severity: string) {
   switch (severity) {
@@ -44,6 +52,29 @@ function changeTypeLabel(type: string) {
     layout: "Layout", product: "Product", removal: "Removal", addition: "Addition",
   };
   return map[type] ?? type;
+}
+
+interface EnrichedMonitor extends Monitor {
+  hasBaseline?: boolean;
+  snapshotCount?: number;
+  latestSnapshotAt?: string | null;
+  latestWordCount?: number | null;
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const configs: Record<string, { label: string; className: string; icon?: React.ReactNode }> = {
+    active: { label: "Active", className: "bg-primary/10 text-primary border-primary/20", icon: <CheckCircle2 className="w-3 h-3" /> },
+    paused: { label: "Paused", className: "bg-muted text-muted-foreground border-muted", icon: <PauseCircle className="w-3 h-3" /> },
+    error: { label: "Error", className: "bg-destructive/10 text-destructive border-destructive/20", icon: <XCircle className="w-3 h-3" /> },
+    scanning: { label: "Scanning...", className: "bg-primary/10 text-primary border-primary/20", icon: <Loader2 className="w-3 h-3 animate-spin" /> },
+  };
+  const config = configs[status] || configs.active;
+  return (
+    <Badge className={`text-[10px] px-1.5 py-0 h-4 border gap-1 ${config.className}`} data-testid="badge-monitor-status">
+      {config.icon}
+      {config.label}
+    </Badge>
+  );
 }
 
 function ChangeEventCard({ event }: { event: ChangeEvent }) {
@@ -160,7 +191,7 @@ export default function MonitorDetail() {
   const [severityFilter, setSeverityFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
 
-  const { data: monitor, isLoading: monitorLoading } = useQuery<Monitor>({
+  const { data: monitor, isLoading: monitorLoading } = useQuery<EnrichedMonitor>({
     queryKey: ["/api/monitors", monitorId],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/monitors/${monitorId}`);
@@ -188,25 +219,48 @@ export default function MonitorDetail() {
   });
 
   const scanMutation = useMutation({
-    mutationFn: () => apiRequest("POST", `/api/monitors/${monitorId}/scan`),
-    onSuccess: async (res) => {
-      const data = await res.json();
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/monitors/${monitorId}/scan`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Scan failed");
+      }
+      return res.json();
+    },
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/monitors", monitorId] });
       queryClient.invalidateQueries({ queryKey: ["/api/monitors"] });
       queryClient.invalidateQueries({ queryKey: ["/api/change-events", { monitorId }] });
       queryClient.invalidateQueries({ queryKey: ["/api/change-events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/activity-logs", { monitorId }] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/metrics"] });
-      if (data.changed) {
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/alerts/unread-count"] });
+      if (data.error) {
+        toast({
+          title: "Scan error",
+          description: data.error,
+          variant: "destructive",
+        });
+      } else if (data.baseline) {
+        toast({
+          title: "Baseline created",
+          description: data.message || `Captured ${data.wordCount} words`,
+        });
+      } else if (data.changed) {
         toast({
           title: "Change detected",
-          description: `Severity: ${data.event?.severity ?? "unknown"}`,
+          description: `${data.changeType} — ${data.event?.severity ?? "unknown"} severity`,
         });
       } else {
-        toast({ title: "Scan complete", description: "No changes detected" });
+        toast({ title: "Scan complete", description: data.message || "No changes detected" });
       }
     },
-    onError: () => toast({ title: "Scan failed", variant: "destructive" }),
+    onError: (err: any) => toast({
+      title: "Scan failed",
+      description: err?.message || "Could not reach the page",
+      variant: "destructive",
+    }),
   });
 
   const toggleMutation = useMutation({
@@ -225,7 +279,7 @@ export default function MonitorDetail() {
     return matchSeverity && matchType;
   });
 
-  const uniqueChangeTypes = [...new Set((events ?? []).map((e) => e.changeType))];
+  const uniqueChangeTypes = Array.from(new Set((events ?? []).map((e) => e.changeType)));
 
   if (monitorLoading) {
     return (
@@ -277,16 +331,7 @@ export default function MonitorDetail() {
             <h1 className="text-lg font-semibold tracking-tight" data-testid="heading-monitor-name">
               {monitor.name}
             </h1>
-            <Badge
-              className={`text-[10px] px-1.5 py-0 h-4 border ${
-                monitor.status === "active"
-                  ? "bg-primary/10 text-primary border-primary/20"
-                  : "bg-muted text-muted-foreground border-muted"
-              }`}
-              data-testid="badge-monitor-status"
-            >
-              {monitor.status}
-            </Badge>
+            <StatusBadge status={monitor.status} />
             <Badge className="text-[10px] px-1.5 py-0 h-4 bg-muted text-muted-foreground border-0 capitalize">
               {monitor.type}
             </Badge>
@@ -306,12 +351,41 @@ export default function MonitorDetail() {
               {monitor.url}
             </a>
           </div>
-          {monitor.lastCheckedAt && (
-            <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-1">
-              <Clock className="w-3 h-3" />
-              Last checked {formatDistanceToNow(new Date(monitor.lastCheckedAt), { addSuffix: true })}
+
+          {/* Operational info line */}
+          <div className="flex items-center gap-4 mt-2 flex-wrap">
+            {monitor.lastCheckedAt && (
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Clock className="w-3 h-3" />
+                Last checked {formatDistanceToNow(new Date(monitor.lastCheckedAt), { addSuffix: true })}
+              </div>
+            )}
+            {monitor.nextScanAt && monitor.status === "active" && (
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Radio className="w-3 h-3" />
+                Next scan {formatDistanceToNow(new Date(monitor.nextScanAt), { addSuffix: true })}
+              </div>
+            )}
+            {monitor.hasBaseline !== undefined && (
+              <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Database className="w-3 h-3" />
+                {monitor.hasBaseline
+                  ? `Baseline: ${monitor.snapshotCount ?? 0} snapshots · ${monitor.latestWordCount ?? 0} words`
+                  : "No baseline yet — run a scan to create one"}
+              </div>
+            )}
+          </div>
+
+          {/* Error banner */}
+          {monitor.status === "error" && (
+            <div className="flex items-center gap-2 mt-2 p-2 rounded-md bg-destructive/10 border border-destructive/20">
+              <XCircle className="w-3.5 h-3.5 text-destructive flex-shrink-0" />
+              <span className="text-xs text-destructive">
+                Last scan encountered an error. Run a manual scan or check the activity log for details.
+              </span>
             </div>
           )}
+
           {tagsArr.length > 0 && (
             <div className="flex items-center gap-1 mt-2 flex-wrap">
               {tagsArr.map((tag: string) => (
@@ -333,7 +407,7 @@ export default function MonitorDetail() {
             className="gap-1.5"
             data-testid="button-toggle-monitor"
           >
-            {monitor.status === "active" ? (
+            {monitor.status === "active" || monitor.status === "scanning" ? (
               <>
                 <PauseCircle className="w-3.5 h-3.5" />
                 Pause
@@ -348,12 +422,21 @@ export default function MonitorDetail() {
           <Button
             size="sm"
             onClick={() => scanMutation.mutate()}
-            disabled={scanMutation.isPending}
+            disabled={scanMutation.isPending || monitor.status === "scanning"}
             className="gap-1.5"
             data-testid="button-run-scan"
           >
-            <Play className="w-3.5 h-3.5" />
-            {scanMutation.isPending ? "Scanning..." : "Run scan"}
+            {scanMutation.isPending || monitor.status === "scanning" ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Scanning...
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                Run scan
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -394,7 +477,7 @@ export default function MonitorDetail() {
           </CardHeader>
           <CardContent className="pb-4 px-4">
             <div className="text-xl font-semibold tabular-nums" data-testid="value-scans">
-              {logs?.filter((l) => l.action === "scan").length ?? 0}
+              {logs?.filter((l) => l.action === "scan" || l.action === "auto_scan" || l.action === "baseline").length ?? 0}
             </div>
           </CardContent>
         </Card>
@@ -489,20 +572,34 @@ export default function MonitorDetail() {
                 >
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <Activity className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-                    <span className="font-medium capitalize">{log.action}</span>
-                    {log.details && log.details !== "Monitor created" && (
+                    <span className="font-medium capitalize">{log.action === "auto_scan" ? "auto scan" : log.action}</span>
+                    {/* Scan source indicator */}
+                    {(log.action === "scan" || log.action === "auto_scan" || log.action === "baseline") && (
+                      <span className="ml-auto">
+                        {log.scanSource === "automatic" ? (
+                          <Bot className="w-3 h-3 text-muted-foreground" title="Automatic scan" />
+                        ) : (
+                          <MousePointerClick className="w-3 h-3 text-muted-foreground" title="Manual scan" />
+                        )}
+                      </span>
+                    )}
+                    {log.details && log.details !== "Monitor created" && !log.details.includes("Change detected") && (
+                      <span className="ml-auto text-[10px] text-muted-foreground truncate max-w-[100px]">
+                        {/* Show truncated details for non-change items */}
+                      </span>
+                    )}
+                    {log.details && log.details.includes("Change detected") && (
                       <span
-                        className={`ml-auto text-[10px] ${
+                        className={cn(
+                          "ml-auto text-[10px]",
                           log.details.includes("critical")
                             ? "text-destructive"
                             : log.details.includes("high")
                             ? "text-orange-500 dark:text-orange-400"
                             : "text-muted-foreground"
-                        }`}
+                        )}
                       >
-                        {log.details.includes("Change detected")
-                          ? log.details.split(": ")[1]
-                          : ""}
+                        {log.details.split(": ").slice(1).join(": ")}
                       </span>
                     )}
                   </div>

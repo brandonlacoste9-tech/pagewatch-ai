@@ -43,10 +43,16 @@ import {
   Clock,
   ExternalLink,
   Filter,
+  Lock,
+  Zap,
+  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import type { Monitor } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 const MONITOR_TYPES = ["pricing", "landing", "product", "legal", "competitor"] as const;
 const FREQUENCIES = ["hourly", "daily", "weekly"] as const;
@@ -54,7 +60,14 @@ const FREQUENCIES = ["hourly", "daily", "weekly"] as const;
 function statusDot(status: string) {
   if (status === "active") return "bg-primary";
   if (status === "paused") return "bg-muted-foreground";
+  if (status === "scanning") return "bg-primary animate-pulse";
   return "bg-destructive";
+}
+
+function statusLabel(status: string) {
+  if (status === "scanning") return "Scanning...";
+  if (status === "error") return "Error";
+  return status;
 }
 
 interface MonitorFormData {
@@ -71,10 +84,14 @@ function MonitorForm({
   initial,
   onSubmit,
   isPending,
+  allowedFrequencies,
+  userPlan,
 }: {
   initial?: Partial<MonitorFormData>;
   onSubmit: (data: MonitorFormData) => void;
   isPending: boolean;
+  allowedFrequencies: string[];
+  userPlan: string;
 }) {
   const [form, setForm] = useState<MonitorFormData>({
     name: initial?.name ?? "",
@@ -90,6 +107,8 @@ function MonitorForm({
     status: initial?.status ?? "active",
   });
 
+  const [showUpgradeHint, setShowUpgradeHint] = useState(false);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit(form);
@@ -98,6 +117,15 @@ function MonitorForm({
   const set = (field: keyof MonitorFormData) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  const handleFrequencyChange = (v: string) => {
+    if (!allowedFrequencies.includes(v)) {
+      setShowUpgradeHint(true);
+      return;
+    }
+    setShowUpgradeHint(false);
+    setForm((f) => ({ ...f, frequency: v }));
+  };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -147,19 +175,34 @@ function MonitorForm({
           <Label>Frequency</Label>
           <Select
             value={form.frequency}
-            onValueChange={(v) => setForm((f) => ({ ...f, frequency: v }))}
+            onValueChange={handleFrequencyChange}
           >
             <SelectTrigger data-testid="select-monitor-frequency">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {FREQUENCIES.map((f) => (
-                <SelectItem key={f} value={f} className="capitalize">
-                  {f}
-                </SelectItem>
-              ))}
+              {FREQUENCIES.map((f) => {
+                const locked = !allowedFrequencies.includes(f);
+                return (
+                  <SelectItem key={f} value={f} className={cn("capitalize", locked && "opacity-50")}>
+                    <div className="flex items-center gap-1.5">
+                      {f}
+                      {locked && <Lock className="w-3 h-3 text-muted-foreground" />}
+                    </div>
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
+          {showUpgradeHint && (
+            <div className="flex items-center gap-1.5 p-2 rounded-md bg-amber-500/10 border border-amber-500/20 mt-1">
+              <Zap className="w-3 h-3 text-amber-500 flex-shrink-0" />
+              <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                Hourly scans require Pro plan or above.{" "}
+                <Link href="/app/settings" className="underline font-medium">Upgrade</Link>
+              </span>
+            </div>
+          )}
         </div>
       </div>
       <div className="space-y-1.5">
@@ -194,27 +237,54 @@ function MonitorForm({
 
 export default function MonitorsList() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [editMonitor, setEditMonitor] = useState<Monitor | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Monitor | null>(null);
+  const [showLimitNudge, setShowLimitNudge] = useState(false);
 
   const { data: monitors, isLoading } = useQuery<Monitor[]>({
     queryKey: ["/api/monitors"],
   });
 
+  const { data: usageData } = useQuery<{
+    plan: string;
+    monitorsUsed: number;
+    monitorsLimit: number;
+    allowedFrequencies: string[];
+  }>({
+    queryKey: ["/api/billing/usage"],
+    enabled: !!user,
+  });
+
+  const allowedFrequencies = usageData?.allowedFrequencies ?? ["daily"];
+  const userPlan = usageData?.plan ?? user?.plan ?? "starter";
+  const atLimit = (usageData?.monitorsUsed ?? 0) >= (usageData?.monitorsLimit ?? 3);
+
   const createMutation = useMutation({
-    mutationFn: (data: Record<string, unknown>) =>
-      apiRequest("POST", "/api/monitors", data),
+    mutationFn: async (data: Record<string, unknown>) => {
+      const res = await apiRequest("POST", "/api/monitors", data);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to create monitor");
+      }
+      return res.json();
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/monitors"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/metrics"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/usage"] });
       setCreateOpen(false);
       toast({ title: "Monitor created" });
     },
-    onError: () => toast({ title: "Failed to create monitor", variant: "destructive" }),
+    onError: (err: any) => toast({
+      title: "Could not create monitor",
+      description: err?.message || "Please try again",
+      variant: "destructive"
+    }),
   });
 
   const updateMutation = useMutation({
@@ -234,6 +304,7 @@ export default function MonitorsList() {
       queryClient.invalidateQueries({ queryKey: ["/api/monitors"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/metrics"] });
       queryClient.invalidateQueries({ queryKey: ["/api/change-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/usage"] });
       setDeleteTarget(null);
       toast({ title: "Monitor deleted" });
     },
@@ -260,6 +331,14 @@ export default function MonitorsList() {
     updateMutation.mutate({ id: editMonitor.id, data: { ...form, tags: JSON.stringify(tags) } });
   };
 
+  const handleAddClick = () => {
+    if (atLimit) {
+      setShowLimitNudge(true);
+    } else {
+      setCreateOpen(true);
+    }
+  };
+
   // Filtered monitors
   const filtered = (monitors ?? []).filter((m) => {
     const matchSearch =
@@ -280,14 +359,35 @@ export default function MonitorsList() {
             Monitors
           </h1>
           <p className="text-sm text-muted-foreground">
-            {monitors?.length ?? 0} monitors configured
+            {monitors?.length ?? 0} of {usageData?.monitorsLimit ?? "?"} monitors used
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="gap-2" data-testid="button-add-monitor">
+        <Button onClick={handleAddClick} className="gap-2" data-testid="button-add-monitor">
           <Plus className="w-4 h-4" />
           Add monitor
         </Button>
       </div>
+
+      {/* Monitor limit nudge */}
+      {atLimit && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-amber-500/25 bg-amber-500/5 px-5 py-3" data-testid="banner-limit-reached">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+            <div>
+              <p className="text-sm font-medium">Monitor limit reached</p>
+              <p className="text-xs text-muted-foreground">
+                Your {usageData?.plan || "Starter"} plan allows {usageData?.monitorsLimit} monitors. Upgrade to add more.
+              </p>
+            </div>
+          </div>
+          <Link href="/app/settings">
+            <Button size="sm" variant="outline" className="gap-1.5 flex-shrink-0 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10" data-testid="button-upgrade-from-limit">
+              <Zap className="w-3.5 h-3.5" />
+              Upgrade
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex items-center gap-3 mb-6 flex-wrap">
@@ -322,6 +422,7 @@ export default function MonitorsList() {
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="paused">Paused</SelectItem>
             <SelectItem value="error">Error</SelectItem>
+            <SelectItem value="scanning">Scanning</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -350,7 +451,7 @@ export default function MonitorsList() {
               variant="outline"
               size="sm"
               className="mt-4"
-              onClick={() => setCreateOpen(true)}
+              onClick={handleAddClick}
               data-testid="button-add-first-monitor"
             >
               Add your first monitor
@@ -368,7 +469,10 @@ export default function MonitorsList() {
             return (
               <div
                 key={monitor.id}
-                className="bg-card border border-card-border rounded-md p-4 hover-elevate"
+                className={cn(
+                  "bg-card border rounded-md p-4 hover-elevate",
+                  monitor.status === "error" && "border-destructive/20"
+                )}
                 data-testid={`row-monitor-${monitor.id}`}
               >
                 <div className="flex items-start gap-3">
@@ -379,6 +483,16 @@ export default function MonitorsList() {
                   <Link href={`/app/monitors/${monitor.id}`} className="flex-1 min-w-0 cursor-pointer">
                     <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                       <span className="text-sm font-medium">{monitor.name}</span>
+                      <Badge className={cn(
+                        "text-[10px] px-1.5 py-0 h-4 border-0 capitalize",
+                        monitor.status === "error"
+                          ? "bg-destructive/10 text-destructive"
+                          : monitor.status === "scanning"
+                          ? "bg-primary/10 text-primary"
+                          : "bg-muted text-muted-foreground"
+                      )}>
+                        {statusLabel(monitor.status)}
+                      </Badge>
                       <Badge className="text-[10px] px-1.5 py-0 h-4 bg-muted text-muted-foreground border-0 capitalize">
                         {monitor.type}
                       </Badge>
@@ -399,6 +513,18 @@ export default function MonitorsList() {
                       <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
                         <Clock className="w-3 h-3" />
                         Checked {formatDistanceToNow(new Date(monitor.lastCheckedAt), { addSuffix: true })}
+                        {monitor.status === "scanning" && (
+                          <span className="flex items-center gap-1 text-primary ml-2">
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            scanning now
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {monitor.nextScanAt && monitor.status === "active" && (
+                      <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+                        <Clock className="w-3 h-3" />
+                        Next scan {formatDistanceToNow(new Date(monitor.nextScanAt), { addSuffix: true })}
                       </div>
                     )}
                   </Link>
@@ -412,7 +538,7 @@ export default function MonitorsList() {
                       onClick={(e) => { e.preventDefault(); toggleMutation.mutate(monitor.id); }}
                       data-testid={`button-toggle-monitor-${monitor.id}`}
                     >
-                      {monitor.status === "active" ? (
+                      {monitor.status === "active" || monitor.status === "scanning" ? (
                         <PauseCircle className="w-4 h-4 text-muted-foreground" />
                       ) : (
                         <PlayCircle className="w-4 h-4 text-muted-foreground" />
@@ -450,7 +576,12 @@ export default function MonitorsList() {
           <DialogHeader>
             <DialogTitle>Add monitor</DialogTitle>
           </DialogHeader>
-          <MonitorForm onSubmit={handleCreate} isPending={createMutation.isPending} />
+          <MonitorForm
+            onSubmit={handleCreate}
+            isPending={createMutation.isPending}
+            allowedFrequencies={allowedFrequencies}
+            userPlan={userPlan}
+          />
         </DialogContent>
       </Dialog>
 
@@ -462,9 +593,11 @@ export default function MonitorsList() {
           </DialogHeader>
           {editMonitor && (
             <MonitorForm
-              initial={editMonitor}
+              initial={editMonitor ? { ...editMonitor, notes: editMonitor.notes ?? "" } : undefined}
               onSubmit={handleEdit}
               isPending={updateMutation.isPending}
+              allowedFrequencies={allowedFrequencies}
+              userPlan={userPlan}
             />
           )}
         </DialogContent>
@@ -488,6 +621,30 @@ export default function MonitorsList() {
             >
               Delete
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Limit reached upgrade nudge dialog */}
+      <AlertDialog open={showLimitNudge} onOpenChange={setShowLimitNudge}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Zap className="w-5 h-5 text-amber-500" />
+              Monitor limit reached
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Your {usageData?.plan ? usageData.plan.charAt(0).toUpperCase() + usageData.plan.slice(1) : "current"} plan allows {usageData?.monitorsLimit ?? 3} monitors. Upgrade your plan to monitor more pages.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <Link href="/app/settings">
+              <AlertDialogAction className="gap-1.5" data-testid="button-upgrade-from-dialog">
+                <Zap className="w-3.5 h-3.5" />
+                View plans
+              </AlertDialogAction>
+            </Link>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

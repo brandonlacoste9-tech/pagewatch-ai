@@ -1,4 +1,5 @@
 import { Switch, Route, Router, useLocation } from "wouter";
+import { useEffect } from "react";
 import { useHashLocation } from "wouter/use-hash-location";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -8,7 +9,8 @@ import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { Button } from "@/components/ui/button";
-import { Sun, Moon } from "lucide-react";
+import { Sun, Moon, Loader2 } from "lucide-react";
+import { AuthProvider, useAuth } from "@/lib/auth";
 
 // Pages
 import Landing from "@/pages/landing";
@@ -16,6 +18,10 @@ import Dashboard from "@/pages/dashboard";
 import MonitorsList from "@/pages/monitors-list";
 import MonitorDetail from "@/pages/monitor-detail";
 import ActivityPage from "@/pages/activity";
+import AlertsPage from "@/pages/alerts";
+import AuthPage from "@/pages/auth";
+import OnboardingPage from "@/pages/onboarding";
+import SettingsPage from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 function ThemeToggle() {
@@ -63,39 +69,157 @@ function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function RouteTransition({ to }: { to: string }) {
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    setLocation(to);
+  }, [setLocation, to]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+    </div>
+  );
+}
+
+// ── Auth guard: redirects unauthenticated users to /login ─────────────────────
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <RouteTransition to="/login" />;
+  }
+
+  return <>{children}</>;
+}
+
+// ── Onboarding guard: redirects new users to /onboarding after login ──────────
+function AppProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <RouteTransition to="/login" />;
+  }
+
+  if (!user.onboardingCompleted) {
+    return <RouteTransition to="/onboarding" />;
+  }
+
+  return (
+    <AppShell>
+      {children}
+    </AppShell>
+  );
+}
+
+// ── Public-only route: redirects logged-in users to /app ─────────────────────
+function PublicOnlyRoute({ children, redirectTo = "/app" }: { children: React.ReactNode; redirectTo?: string }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (user) {
+    return <RouteTransition to={redirectTo} />;
+  }
+
+  return <>{children}</>;
+}
+
 function AppRouter() {
   return (
     <Switch>
-      {/* Landing */}
+      {/* Public landing */}
       <Route path="/" component={Landing} />
 
-      {/* App pages - all wrapped in AppShell */}
+      {/* Auth routes (redirect to app if already logged in) */}
+      <Route path="/login">
+        {() => (
+          <PublicOnlyRoute>
+            <AuthPage defaultMode="login" />
+          </PublicOnlyRoute>
+        )}
+      </Route>
+      <Route path="/register">
+        {() => (
+          <PublicOnlyRoute>
+            <AuthPage defaultMode="register" />
+          </PublicOnlyRoute>
+        )}
+      </Route>
+
+      {/* Onboarding (must be logged in) */}
+      <Route path="/onboarding">
+        {() => (
+          <ProtectedRoute>
+            <OnboardingPage />
+          </ProtectedRoute>
+        )}
+      </Route>
+
+      {/* App pages — must be logged in AND onboarding complete */}
       <Route path="/app">
         {() => (
-          <AppShell>
+          <AppProtectedRoute>
             <Dashboard />
-          </AppShell>
+          </AppProtectedRoute>
         )}
       </Route>
       <Route path="/app/monitors">
         {() => (
-          <AppShell>
+          <AppProtectedRoute>
             <MonitorsList />
-          </AppShell>
+          </AppProtectedRoute>
         )}
       </Route>
       <Route path="/app/monitors/:id">
-        {(params) => (
-          <AppShell>
+        {() => (
+          <AppProtectedRoute>
             <MonitorDetail />
-          </AppShell>
+          </AppProtectedRoute>
+        )}
+      </Route>
+      <Route path="/app/alerts">
+        {() => (
+          <AppProtectedRoute>
+            <AlertsPage />
+          </AppProtectedRoute>
         )}
       </Route>
       <Route path="/app/activity">
         {() => (
-          <AppShell>
+          <AppProtectedRoute>
             <ActivityPage />
-          </AppShell>
+          </AppProtectedRoute>
+        )}
+      </Route>
+      <Route path="/app/settings">
+        {() => (
+          <AppProtectedRoute>
+            <SettingsPage />
+          </AppProtectedRoute>
         )}
       </Route>
 
@@ -108,14 +232,16 @@ function AppRouter() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <TooltipProvider>
-          <Router hook={useHashLocation}>
-            <AppRouter />
-          </Router>
-          <Toaster />
-        </TooltipProvider>
-      </ThemeProvider>
+      <AuthProvider>
+        <ThemeProvider>
+          <TooltipProvider>
+            <Router hook={useHashLocation}>
+              <AppRouter />
+            </Router>
+            <Toaster />
+          </TooltipProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
