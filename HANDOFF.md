@@ -1,8 +1,8 @@
-# PageWatch AI — Handoff Notes (Phase 4)
+# PageWatch AI — Handoff Notes (Phase 5)
 
 ## What Was Built
 
-A production-ready fullstack SaaS for AI-powered page monitoring. **Phase 4** adds Stripe-ready billing architecture with realistic upgrade/downgrade flows, notification destinations and delivery preferences, delivery attempt logging, and an alert-to-delivery pipeline — on top of Phases 1–3 (prototype, auth/scanning, scheduling/alerts).
+A production-ready fullstack SaaS for AI-powered page monitoring. **Phase 5** adds production-readiness tooling: an Operations tab with real-time provider status, environment variable checklist, and launch readiness tracker; hardened Stripe billing with webhook event logging and diagnostics; hardened email delivery with multi-provider support (SendGrid + Resend) and diagnostics; and a webhook event audit trail — on top of Phases 1–4 (prototype, auth/scanning, scheduling/alerts, billing/notifications).
 
 **Stack:** Express + Vite + React + Tailwind CSS + shadcn/ui + Drizzle ORM + SQLite (better-sqlite3) + Passport.js + bcryptjs + node-html-parser + diff
 
@@ -21,56 +21,55 @@ A production-ready fullstack SaaS for AI-powered page monitoring. **Phase 4** ad
 | `/#/app/monitors/:id` | Monitor detail — status badge, baseline info, next scan, error banner, scan source indicators | Yes |
 | `/#/app/alerts` | Alerts center — filters (read/unread, severity, type), mark-read, mark-all-read | Yes |
 | `/#/app/activity` | Full audit trail with scan source indicators (manual/automatic) | Yes |
-| `/#/app/settings` | **Tabbed UI**: Account (profile, sign out), Billing (subscription card, plan comparison, cancel/resume), Notifications (destinations, preferences, delivery log) | Yes |
+| `/#/app/settings` | **Tabbed UI**: Account, Billing, Notifications, **Ops (Phase 5)** | Yes |
 
 ---
 
-## Phase 4 Features
+## Phase 5 Features
 
-### Stripe-Ready Billing Architecture (`server/billing.ts`)
-- **Billing service abstraction** with mock/live mode. Live mode activates when `STRIPE_SECRET_KEY` env var starts with `sk_`
-- `createCheckoutSession(userId, planId)` — returns Stripe checkout URL (mock returns `#` in dev mode)
-- `createPortalSession(userId)` — returns Stripe customer portal URL
-- `cancelSubscription(userId)` — sets subscription to cancel at period end
-- `resumeSubscription(userId)` — re-activates a pending-cancellation subscription
-- `downgradeToStarter(userId)` — immediate downgrade: cancels subscription, resets plan to starter, downgrades hourly monitors to daily
-- `handleWebhookEvent(payload, signature)` — processes Stripe webhook events (checkout.session.completed, invoice.paid, customer.subscription.updated/deleted)
-- `getBillingState(userId)` — returns full billing state including subscription, plan, usage, capabilities
+### Operations Tab (Settings → Ops)
+A new fourth tab in Settings providing production-readiness visibility:
 
-### Subscriptions Table
-- `subscriptions`: `id`, `userId`, `plan`, `status` (active|canceled|past_due|trialing), `stripeSubscriptionId`, `stripeCustomerId`, `currentPeriodStart`, `currentPeriodEnd`, `cancelAtPeriodEnd`, `createdAt`
-- `billingEvents`: `id`, `userId`, `type`, `plan`, `amount`, `currency`, `stripeEventId`, `metadata`, `createdAt`
-- `stripeCustomerId` field added to `users` table
+- **Provider Status cards** — Real-time status of three core services:
+  - **Billing**: Mock/Live mode, Stripe key presence, webhook secret presence
+  - **Email**: Mock/Live mode, detected provider (SendGrid/Resend/None), Slack/webhook destination status
+  - **Scheduler**: Running/Stopped state, scan count since start, last tick timestamp
+- **Provider Notes** — Contextual warnings when providers need attention (e.g. "No email provider configured")
+- **Environment Variables** — Lists all 6 production env vars with category badges (billing/email/production) and set/not-set status. Values are never exposed — only presence is shown.
+- **Launch Checklist** — 8-item production readiness tracker with progress bar:
+  1. Stripe API key configured (Billing)
+  2. Stripe webhook secret configured (Billing)
+  3. Stripe price IDs configured (Billing) — auto-detected from schema
+  4. Email delivery provider configured (Email)
+  5. Application URL set (Production)
+  6. Production session store (Production)
+  7. Backend hosting configured (Production)
+  8. Scheduler reliability (Production) — advisory item
+- **Webhook Events** — Recent Stripe webhook activity log with event type, source, status (processed/failed), and timestamp
+- **Server Info Footer** — Environment name, server time, phase version
 
-### Notification Delivery System (`server/notifications.ts`)
-- **`processAlertDelivery(alertId, userId)`** — main delivery pipeline:
-  1. Loads alert + user + active notification destinations
-  2. Checks plan capabilities (Starter = in-app only, Pro+ = all channels)
-  3. Filters by user's severity preferences
-  4. Checks error notification preferences
-  5. Sends to each enabled destination
-  6. Logs delivery attempts with status
-- **Mock senders** for email, Slack, and webhook (logs to console in dev mode)
-- **Live email** activates when `SENDGRID_API_KEY` or `RESEND_API_KEY` env vars are set
-- **`testDestination(destinationId)`** — sends test notification and returns success/failure
+### Provider Status API (`GET /api/operations/status`)
+Comprehensive diagnostics endpoint aggregating billing, email, and scheduler status. Returns provider modes, configuration state, environment variable presence, launch checklist progress, and recent webhook events. Powers the Ops tab.
 
-### Notification Destinations & Preferences
-- `notificationDestinations`: `id`, `userId`, `type` (email|slack|webhook), `name`, `config` (JSON), `enabled`, `verified`, `lastTestedAt`, `createdAt`
-- `notificationPreferences`: `id`, `userId`, `severityFilter` (all|high_and_critical|critical_only), `includeErrors`, `deliveryMode` (immediate|digest), `digestFrequency`, `quietHoursStart`, `quietHoursEnd`, `createdAt`
-- `deliveryAttempts`: `id`, `alertId`, `destinationId`, `status` (sent|failed|skipped), `errorMessage`, `responseCode`, `attemptedAt`
+### Webhook Event Logging (`webhookEvents` table)
+All Stripe webhook events are now logged to a persistent `webhook_events` table with event type, source, status, payload summary, and processing notes. Provides an audit trail for debugging billing issues.
 
-### Alert-to-Delivery Pipeline
-- Wired into both manual scan route (`POST /api/monitors/:id/scan`) and automatic scheduler (`server/scheduler.ts`)
-- When a change or error alert is created, `processAlertDelivery()` is called automatically
-- Pipeline respects plan capabilities, severity filters, and destination enablement
+### Hardened Billing Service (`server/billing.ts`)
+- **`getBillingDiagnostics()`** — Returns billing mode, Stripe key/webhook secret presence, and advisory notes
+- **Webhook event logging** — `handleWebhookEvent()` now records every event to `webhookEvents` table
+- **`CheckoutResult`/`PortalResult`** — Now include `mode` field indicating mock/live
+- **Enhanced checkout payload** — Includes `APP_URL` support for success/cancel URLs, better metadata
 
-### Upgraded Settings UI (3-Tab Layout)
-- **Account tab**: Profile editing, sign-out
-- **Billing tab**: SubscriptionCard showing plan, price, renewal date, status, cancel/resume controls, "Dev Mode" badge; PlanComparison showing all 4 plans with feature lists and checkout/downgrade actions
-- **Notifications tab**: NotificationDestinations (add/test/toggle/delete destinations), NotificationPreferences (severity filter, error toggle, delivery mode), DeliveryLog (scrollable list of recent delivery attempts with status icons and severity badges)
+### Hardened Email Delivery Service (`server/notifications.ts`)
+- **`getNotificationDiagnostics()`** — Returns email mode, detected provider, Slack/webhook destination status, and advisory notes
+- **Real SendGrid sender** (`sendEmailSendGrid`) — Ready for live email delivery when `SENDGRID_API_KEY` is set
+- **Real Resend sender** (`sendEmailResend`) — Alternative email provider when `RESEND_API_KEY` is set
+- **Provider auto-detection** — System detects which email provider is configured and reports it in diagnostics
+- **Enhanced `testDestination()`** — Returns provider name and mode info alongside success/failure
 
-### Dashboard Upgrade Nudge
-- Starter users see a premium upgrade banner on the dashboard with value messaging about notification delivery, scan frequency, and monitor limits
+### Webhook Event Log in Ops Tab
+- Displays recent webhook events with event type badge, source, processing status, and timestamp
+- Color-coded status indicators (green for processed, red for failed)
 
 ---
 
@@ -86,20 +85,20 @@ A production-ready fullstack SaaS for AI-powered page monitoring. **Phase 4** ad
 | PATCH | `/api/auth/profile` | Yes | Update display name |
 | POST | `/api/auth/complete-onboarding` | Yes | Mark onboarding complete |
 
-### Billing (expanded in Phase 4)
+### Billing
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/api/billing/plans` | No | List all plan definitions |
 | POST | `/api/billing/upgrade` | Yes | Legacy upgrade endpoint (preserved for backward compat) |
 | GET | `/api/billing/usage` | Yes | Current usage counters + `allowedFrequencies` array |
-| GET | `/api/billing/state` | Yes | **NEW** Full billing state: subscription, plan, usage, capabilities |
-| POST | `/api/billing/checkout` | Yes | **NEW** Create Stripe checkout session (returns URL) |
-| POST | `/api/billing/portal` | Yes | **NEW** Create Stripe customer portal session |
-| POST | `/api/billing/cancel` | Yes | **NEW** Cancel subscription at period end |
-| POST | `/api/billing/resume` | Yes | **NEW** Resume pending-cancellation subscription |
-| POST | `/api/billing/downgrade` | Yes | **NEW** Immediate downgrade to Starter plan |
-| POST | `/api/billing/webhook` | No | **NEW** Stripe webhook handler (raw body parsing) |
-| GET | `/api/billing/events` | Yes | **NEW** User's billing event history |
+| GET | `/api/billing/state` | Yes | Full billing state: subscription, plan, usage, capabilities |
+| POST | `/api/billing/checkout` | Yes | Create Stripe checkout session (returns URL) |
+| POST | `/api/billing/portal` | Yes | Create Stripe customer portal session |
+| POST | `/api/billing/cancel` | Yes | Cancel subscription at period end |
+| POST | `/api/billing/resume` | Yes | Resume pending-cancellation subscription |
+| POST | `/api/billing/downgrade` | Yes | Immediate downgrade to Starter plan |
+| POST | `/api/billing/webhook` | No | Stripe webhook handler (raw body parsing) |
+| GET | `/api/billing/events` | Yes | User's billing event history |
 
 ### Monitors (all require auth)
 | Method | Path | Description |
@@ -120,7 +119,7 @@ A production-ready fullstack SaaS for AI-powered page monitoring. **Phase 4** ad
 | PATCH | `/api/alerts/:id/read` | Mark single alert as read |
 | POST | `/api/alerts/mark-all-read` | Mark all user's alerts as read |
 
-### Notifications (all require auth) — **NEW in Phase 4**
+### Notifications (all require auth)
 | Method | Path | Description |
 |---|---|---|
 | GET | `/api/notifications/destinations` | List user's notification destinations |
@@ -132,6 +131,12 @@ A production-ready fullstack SaaS for AI-powered page monitoring. **Phase 4** ad
 | PUT | `/api/notifications/preferences` | Update notification preferences |
 | GET | `/api/notifications/delivery-log` | List delivery attempts (last 50) |
 | GET | `/api/notifications/mode` | Check notification delivery mode (mock/live) |
+
+### Operations — **NEW in Phase 5**
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/operations/status` | Yes | Full operations diagnostics: provider status, env vars, launch checklist, webhook events |
+| GET | `/api/operations/webhook-events` | Yes | List recent webhook events (last 50) |
 
 ### Other (all require auth)
 | Method | Path | Description |
@@ -183,6 +188,12 @@ notification_preferences (id, user_id, severity_filter, include_errors, delivery
 
 delivery_attempts (id, alert_id, destination_id, status, error_message, response_code, attempted_at)
   -- status: sent|failed|skipped
+
+-- Phase 5 table:
+
+webhook_events (id, event_type, source, status, payload_summary, processing_notes, received_at)
+  -- source: stripe|manual
+  -- status: processed|failed
 ```
 
 ---
@@ -204,6 +215,70 @@ PLAN_CAPABILITIES = {
   enterprise: { notifications: true,  emailAlerts: true,  slackAlerts: true,  webhookAlerts: true,  apiAccess: true  },
 }
 ```
+
+---
+
+## Environment Variables
+
+### Required for Live Mode
+
+| Variable | Category | Purpose |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | Billing | Enables live Stripe billing (must start with `sk_`) |
+| `STRIPE_WEBHOOK_SECRET` | Billing | Validates Stripe webhook signatures (`whsec_...`) |
+| `SENDGRID_API_KEY` | Email | Enables live email delivery via SendGrid |
+| `RESEND_API_KEY` | Email | Alternative: enables live email delivery via Resend (use one or the other) |
+| `APP_URL` | Production | Base URL for email links and Stripe redirects (e.g. `https://app.pagewatch.ai`) |
+| `SESSION_SECRET` | Production | Secret for Express session signing (random 32+ char string) |
+
+### Mock Mode (Default)
+
+All features work without any env vars set. The system defaults to mock mode:
+- **Billing**: Checkout/portal return `#` URLs, webhooks are simulated, plan changes are instant
+- **Email**: Delivery is logged to console, test destinations return success
+- **Scheduler**: Runs normally regardless of mode
+
+The Ops tab in Settings shows real-time status of which providers are in mock vs. live mode.
+
+---
+
+## Production Launch Guide
+
+### Step 1: Stripe Billing
+
+1. Create a Stripe account and get API keys from the Dashboard
+2. Create Products and Prices for Pro ($49/mo), Agency ($149/mo), Enterprise ($499/mo)
+3. Update `PLANS` in `shared/schema.ts` — set `stripePriceId` for each plan to the Stripe price ID
+4. Set `STRIPE_SECRET_KEY` env var to your live secret key
+5. Configure a webhook endpoint in Stripe Dashboard pointing to `{APP_URL}/api/billing/webhook`
+6. Set `STRIPE_WEBHOOK_SECRET` to the webhook signing secret from Stripe
+7. Verify via the Ops tab — Billing card should show "Live" and checklist items turn green
+
+### Step 2: Email Delivery
+
+1. Choose SendGrid or Resend and create an account
+2. Set `SENDGRID_API_KEY` or `RESEND_API_KEY` env var
+3. Configure a verified sender domain in your email provider
+4. Verify via the Ops tab — Email card should show "Live" with provider name
+
+### Step 3: Production Environment
+
+1. Set `APP_URL` to your production domain (e.g. `https://app.pagewatch.ai`)
+2. Set `SESSION_SECRET` to a random 32+ character string
+3. Replace in-memory session store with Redis or PostgreSQL (`connect-redis` or `connect-pg-simple`)
+4. Deploy `dist/index.cjs` to Railway, Render, or Fly.io
+5. Verify via the Ops tab — Launch Checklist should show all items green
+
+### Step 4: Build & Deploy
+
+```bash
+npm run build                              # TypeScript check, Vite bundle, esbuild server
+NODE_ENV=production node dist/index.cjs    # Start production server
+```
+
+Build output:
+- `dist/public/` — static frontend (CSS ~80kb, JS ~622kb)
+- `dist/index.cjs` — Express server with all routes + scheduler + delivery pipeline
 
 ---
 
@@ -238,39 +313,13 @@ npm run dev
 # Scheduler starts automatically on server boot
 ```
 
-### Environment Variables (optional — all features work in mock mode without these)
-
-| Variable | Purpose |
-|---|---|
-| `STRIPE_SECRET_KEY` | Enables live Stripe billing (must start with `sk_`) |
-| `STRIPE_WEBHOOK_SECRET` | Validates Stripe webhook signatures |
-| `SENDGRID_API_KEY` | Enables live email delivery via SendGrid |
-| `RESEND_API_KEY` | Alternative: enables live email delivery via Resend |
-
----
-
-## Production Build
-
-```bash
-npm run build         # TypeScript clean, Vite bundle, esbuild server
-NODE_ENV=production node dist/index.cjs
-```
-
-Build output:
-- `dist/public/` — static frontend (CSS ~78kb, JS ~608kb)
-- `dist/index.cjs` — Express server with all routes + scheduler + delivery pipeline
-
-To deploy with working backend: use Railway, Render, or Fly.io for `dist/index.cjs`. The static frontend alone gives the landing page only (API calls need the Express server). The scheduler starts on boot and runs while the server is up.
-
-**Important:** Delete `data.db` before first run with Phase 4 code to get clean schema with new tables/columns. The seed function auto-creates demo data on first boot.
-
 ---
 
 ## Known Limitations & Remaining Work
 
 1. **Stripe is mock-only**: The billing service architecture is fully wired and Stripe-ready. To go live: set `STRIPE_SECRET_KEY`, add Stripe price IDs to `PLANS.stripePriceId`, configure webhook endpoint in Stripe Dashboard, and set `STRIPE_WEBHOOK_SECRET`.
 
-2. **Email delivery is mock-only**: Notification senders log to console in dev mode. To go live: set `SENDGRID_API_KEY` or `RESEND_API_KEY` and implement the live email sender in `server/notifications.ts`.
+2. **Email delivery is mock-only**: Real SendGrid and Resend senders are implemented but untested with live keys. To go live: set `SENDGRID_API_KEY` or `RESEND_API_KEY`. Verify via the Ops tab.
 
 3. **No email verification**: Registration accepts any email. Add email verification via SendGrid/Resend before production launch.
 
@@ -314,17 +363,17 @@ pagewatch-ai/
 │           ├── monitor-detail.tsx # StatusBadge, baseline info, scan source
 │           ├── alerts.tsx      # Alerts center with filters
 │           ├── activity.tsx    # Audit trail with scan source indicators
-│           ├── settings.tsx    # REWRITTEN: 3-tab (Account/Billing/Notifications)
+│           ├── settings.tsx    # REWRITTEN: 4-tab (Account/Billing/Notifications/Ops)
 │           └── not-found.tsx
 ├── server/
 │   ├── index.ts                # Express server entry, calls startScheduler on boot
 │   ├── auth.ts                 # passport-local, session, requireAuth middleware
-│   ├── routes.ts               # All API routes (auth + billing + monitors + alerts + notifications + scheduler)
+│   ├── routes.ts               # All API routes (auth + billing + monitors + alerts + notifications + operations + scheduler)
 │   ├── scanner.ts              # Real page fetching, text extraction, diff logic
 │   ├── scheduler.ts            # Automatic scan scheduler (60s tick) — calls delivery pipeline
-│   ├── billing.ts              # NEW: Billing service abstraction (mock/Stripe live mode)
-│   ├── notifications.ts        # NEW: Notification delivery service (mock/live senders)
-│   └── storage.ts              # Drizzle ORM + seed data + IStorage (all CRUD incl. Phase 4 tables)
+│   ├── billing.ts              # Billing service (mock/Stripe live) + diagnostics + webhook logging
+│   ├── notifications.ts        # Notification delivery (mock/SendGrid/Resend live) + diagnostics
+│   └── storage.ts              # Drizzle ORM + seed data + IStorage (all CRUD incl. Phase 4+5 tables)
 └── shared/
-    └── schema.ts               # All tables + PLANS + PLAN_FEATURES + PLAN_CAPABILITIES + PLAN_ALLOWED_FREQUENCIES
+    └── schema.ts               # All tables + PLANS + PLAN_FEATURES + PLAN_CAPABILITIES + ENV_VAR_CHECKLIST
 ```

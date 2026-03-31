@@ -10,11 +10,13 @@ import {
   type NotificationDestination, type InsertNotificationDestination, notificationDestinations,
   type NotificationPreferences, type InsertNotificationPreferences, notificationPreferences,
   type DeliveryAttempt, type InsertDeliveryAttempt, deliveryAttempts,
+  type WebhookEvent, type InsertWebhookEvent, webhookEvents,
   PLANS, type PlanKey,
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
 import { eq, desc, and, lte, sql } from "drizzle-orm";
+// Note: .limit() is a method on query builder, not an import
 import bcrypt from "bcryptjs";
 
 const sqlite = new Database("data.db");
@@ -154,6 +156,17 @@ sqlite.exec(`
     message TEXT NOT NULL DEFAULT '',
     read INTEGER NOT NULL DEFAULT 0,
     scan_source TEXT DEFAULT 'manual',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS webhook_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    stripe_event_id TEXT,
+    status TEXT NOT NULL DEFAULT 'received',
+    status_message TEXT DEFAULT '',
+    payload TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL
   );
 `);
@@ -581,6 +594,11 @@ export interface IStorage {
   getDeliveryAttempts(userId: number, opts?: { alertId?: number; destinationId?: number; limit?: number }): DeliveryAttempt[];
   getDeliveryAttemptsForAlert(alertId: number): DeliveryAttempt[];
 
+  // Webhook events (Phase 5)
+  createWebhookEvent(data: InsertWebhookEvent): WebhookEvent;
+  getWebhookEvents(limit?: number): WebhookEvent[];
+  getLatestWebhookEvent(): WebhookEvent | undefined;
+
   // Dashboard
   getDashboardMetrics(userId?: number): {
     totalMonitors: number;
@@ -849,6 +867,19 @@ class SqliteStorage implements IStorage {
 
   getDeliveryAttemptsForAlert(alertId: number) {
     return db.select().from(deliveryAttempts).where(eq(deliveryAttempts.alertId, alertId)).orderBy(desc(deliveryAttempts.createdAt)).all();
+  }
+
+  // ── Webhook events (Phase 5) ──────────────────────────────────────────────
+  createWebhookEvent(data: InsertWebhookEvent): WebhookEvent {
+    return db.insert(webhookEvents).values(data).returning().get();
+  }
+
+  getWebhookEvents(limit: number = 50): WebhookEvent[] {
+    return db.select().from(webhookEvents).orderBy(desc(webhookEvents.createdAt)).limit(limit).all();
+  }
+
+  getLatestWebhookEvent(): WebhookEvent | undefined {
+    return db.select().from(webhookEvents).orderBy(desc(webhookEvents.createdAt)).get();
   }
 
   // ── Dashboard metrics ──────────────────────────────────────────────────────

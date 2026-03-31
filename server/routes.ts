@@ -4,8 +4,8 @@ import { storage } from "./storage";
 import { requireAuth } from "./auth";
 import { scanPage, compareSnapshots } from "./scanner";
 import { getSchedulerStatus } from "./scheduler";
-import { createCheckoutSession, createPortalSession, cancelSubscription, resumeSubscription, downgradeToStarter, handleWebhookEvent, getBillingState, getBillingMode } from "./billing";
-import { processAlertDelivery, testDestination, getNotificationMode } from "./notifications";
+import { createCheckoutSession, createPortalSession, cancelSubscription, resumeSubscription, downgradeToStarter, handleWebhookEvent, getBillingState, getBillingMode, getBillingDiagnostics } from "./billing";
+import { processAlertDelivery, testDestination, getNotificationMode, getNotificationDiagnostics } from "./notifications";
 import { insertMonitorSchema, loginSchema, registerSchema, PLANS, PLAN_FEATURES, PLAN_CAPABILITIES, PLAN_ALLOWED_FREQUENCIES, type PlanKey } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
@@ -286,13 +286,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // Stripe webhook endpoint (scaffold)
+  // Stripe webhook endpoint (Phase 5: enhanced with event logging)
   app.post("/api/billing/webhook", async (req, res) => {
     try {
       const sig = req.headers["stripe-signature"] as string || "";
       const rawBody = (req as any).rawBody as Buffer;
-      await handleWebhookEvent(rawBody, sig);
-      res.json({ received: true });
+      const result = await handleWebhookEvent(rawBody, sig);
+      res.json({ received: true, ...result });
     } catch (e: any) {
       res.status(400).json({ error: e?.message || "Webhook failed" });
     }
@@ -390,6 +390,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const id = parseInt(req.params.id);
       const userId = (req.user as any).id;
       const result = await testDestination(id, userId);
+      // Phase 5: return richer test result with provider and mode info
       res.json(result);
     } catch (e: any) {
       res.status(500).json({ error: e?.message || "Test failed" });
@@ -479,6 +480,113 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.get("/api/notifications/mode", (_req, res) => {
     res.json({ mode: getNotificationMode(), billingMode: getBillingMode() });
+  });
+
+  // ── Operations / Provider Status (Phase 5) ────────────────────────────────
+  app.get("/api/operations/status", requireAuth, async (_req, res) => {
+    try {
+      const billingDiag = getBillingDiagnostics();
+      const notifDiag = getNotificationDiagnostics();
+      const schedulerStatus = getSchedulerStatus();
+      const lastWebhook = storage.getLatestWebhookEvent();
+
+      // Gather global delivery stats
+      const recentWebhooks = storage.getWebhookEvents(10);
+
+      // Environment variable status
+      const envVars = [
+        { key: "STRIPE_SECRET_KEY", present: !!process.env.STRIPE_SECRET_KEY, category: "billing" },
+        { key: "STRIPE_WEBHOOK_SECRET", present: !!process.env.STRIPE_WEBHOOK_SECRET, category: "billing" },
+        { key: "SENDGRID_API_KEY", present: !!process.env.SENDGRID_API_KEY, category: "email" },
+        { key: "RESEND_API_KEY", present: !!process.env.RESEND_API_KEY, category: "email" },
+        { key: "APP_URL", present: !!process.env.APP_URL, category: "production" },
+        { key: "SESSION_SECRET", present: !!process.env.SESSION_SECRET, category: "production" },
+      ];
+
+      // Launch checklist items
+      const checklist = [
+        {
+          id: "stripe_key",
+          label: "Stripe API key configured",
+          description: "Set STRIPE_SECRET_KEY to enable live billing",
+          status: billingDiag.stripeKeyPresent ? (billingDiag.stripeKeyType === "live" ? "ready" : "partial") : "pending",
+          category: "billing",
+        },
+        {
+          id: "stripe_webhook",
+          label: "Stripe webhook secret configured",
+          description: "Set STRIPE_WEBHOOK_SECRET and configure webhook URL in Stripe Dashboard",
+          status: billingDiag.webhookSecretPresent ? "ready" : "pending",
+          category: "billing",
+        },
+        {
+          id: "stripe_prices",
+          label: "Stripe price IDs configured",
+          description: "Update PLANS in schema.ts with real Stripe price IDs",
+          status: billingDiag.missingPriceIds.length === 0 ? "ready" : "pending",
+          category: "billing",
+        },
+        {
+          id: "email_provider",
+          label: "Email delivery provider configured",
+          description: "Set SENDGRID_API_KEY or RESEND_API_KEY for live email delivery",
+          status: notifDiag.ready ? "ready" : "pending",
+          category: "email",
+        },
+        {
+          id: "app_url",
+          label: "Application URL set",
+          description: "Set APP_URL for email links and Stripe redirects (e.g. https://app.pagewatch.ai)",
+          status: billingDiag.appUrlPresent ? "ready" : "pending",
+          category: "production",
+        },
+        {
+          id: "session_store",
+          label: "Production session store",
+          description: "Replace in-memory session store with Redis or PostgreSQL for production",
+          status: "pending" as const,
+          category: "production",
+        },
+        {
+          id: "hosting",
+          label: "Backend hosting configured",
+          description: "Deploy dist/index.cjs to Railway, Render, or Fly.io",
+          status: "pending" as const,
+          category: "production",
+        },
+        {
+          id: "scheduler_worker",
+          label: "Scheduler reliability",
+          description: "For horizontal scaling, extract scheduler to a separate worker process",
+          status: schedulerStatus.running ? "partial" : "pending",
+          category: "production",
+        },
+      ];
+
+      res.json({
+        billing: billingDiag,
+        notifications: notifDiag,
+        scheduler: schedulerStatus,
+        lastWebhookEvent: lastWebhook || null,
+        recentWebhooks,
+        envVars,
+        checklist,
+        serverTime: new Date().toISOString(),
+        nodeEnv: process.env.NODE_ENV || "development",
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e?.message || "Failed to fetch operations status" });
+    }
+  });
+
+  app.get("/api/operations/webhook-events", requireAuth, async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const events = storage.getWebhookEvents(limit);
+      res.json(events);
+    } catch (e) {
+      res.status(500).json({ error: "Failed to fetch webhook events" });
+    }
   });
 
   // ── Monitors ──────────────────────────────────────────────────────────────

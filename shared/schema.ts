@@ -2,6 +2,16 @@ import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// ── Environment variable checklist (Phase 5) ─────────────────────────────────
+export const ENV_VAR_CHECKLIST = [
+  { key: "STRIPE_SECRET_KEY", label: "Stripe secret key", description: "Enables live billing (must start with sk_)", required: "billing" },
+  { key: "STRIPE_WEBHOOK_SECRET", label: "Stripe webhook secret", description: "Validates webhook signatures", required: "billing" },
+  { key: "SENDGRID_API_KEY", label: "SendGrid API key", description: "Enables email delivery via SendGrid", required: "email" },
+  { key: "RESEND_API_KEY", label: "Resend API key", description: "Alternative: email delivery via Resend", required: "email" },
+  { key: "APP_URL", label: "Application URL", description: "Public URL for email links and redirects", required: "production" },
+  { key: "SESSION_SECRET", label: "Session secret", description: "Secret key for session encryption", required: "production" },
+] as const;
+
 // ── Users ─────────────────────────────────────────────────────────────────────
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -241,6 +251,25 @@ export const insertAlertSchema = createInsertSchema(alerts).omit({
 
 export type InsertAlert = z.infer<typeof insertAlertSchema>;
 export type Alert = typeof alerts.$inferSelect;
+
+// ── Webhook Events (Phase 5) ─────────────────────────────────────────────────
+export const webhookEvents = sqliteTable("webhook_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  source: text("source").notNull(), // stripe|sendgrid|manual
+  eventType: text("event_type").notNull(), // e.g. checkout.session.completed
+  stripeEventId: text("stripe_event_id"), // null in mock mode
+  status: text("status").notNull().default("received"), // received|processed|failed|ignored
+  statusMessage: text("status_message").default(""),
+  payload: text("payload").notNull().default("{}"), // JSON payload summary
+  createdAt: text("created_at").notNull(),
+});
+
+export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({
+  id: true,
+});
+
+export type InsertWebhookEvent = z.infer<typeof insertWebhookEventSchema>;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
 // ── Plan Definitions (static) ─────────────────────────────────────────────────
 export const PLANS = {
